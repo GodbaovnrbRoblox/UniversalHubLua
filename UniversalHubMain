@@ -1,0 +1,159 @@
+_G.Vietnamese=true
+local P,RS,UIS=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService")
+local plr=P.LocalPlayer
+
+local Hub=Instance.new("ScreenGui")
+Hub.Name="UniversalHub"
+Hub.Parent=plr:WaitForChild("PlayerGui")
+Hub.ResetOnSpawn=false
+
+local F=Instance.new("Frame")
+F.Size=UDim2.new(0,400,0,550)
+F.Position=UDim2.new(0.5,-200,0.5,-275)
+F.BackgroundColor3=Color3.fromRGB(30,30,30)
+F.Active=true
+F.Draggable=true
+F.Parent=Hub
+
+local Buttons={}
+
+local function AddToggle(name,default,callback)
+    local b=Instance.new("TextButton")
+    b.Size=UDim2.new(1,0,0,25)
+    local state=default or false
+    b.Text=(_G.Vietnamese and name.." : "..(state and "BẬT" or "TẮT") or name.." : "..(state and "ON" or "OFF"))
+    b.BackgroundColor3=Color3.fromRGB(70,70,70)
+    b.Parent=F
+    Buttons[b]={name=name,state=state,type="toggle",callback=callback}
+    b.MouseButton1Click:Connect(function()
+        state=not state
+        Buttons[b].state=state
+        b.Text=(_G.Vietnamese and name.." : "..(state and "BẬT" or "TẮT") or name.." : "..(state and "ON" or "OFF"))
+        callback(state)
+    end)
+    return b
+end
+
+local function AddButton(name,callback)
+    local b=Instance.new("TextButton")
+    b.Size=UDim2.new(1,0,0,25)
+    b.Text=name
+    b.BackgroundColor3=Color3.fromRGB(80,80,80)
+    b.Parent=F
+    Buttons[b]={name=name,type="button",callback=callback}
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+local flying=false
+local flySpeed=100
+local flyDir=Vector3.new()
+AddToggle("Bay",false,function(s)
+    flying=s
+    if plr.Character and plr.Character:FindFirstChild("Humanoid") then
+        plr.Character.Humanoid.PlatformStand=s
+    end
+end)
+
+local keys={W=false,A=false,S=false,D=false,SPC=false,SL=false}
+UIS.InputBegan:Connect(function(i,gp) if gp then return end
+    if i.KeyCode==Enum.KeyCode.W then keys.W=true end
+    if i.KeyCode==Enum.KeyCode.A then keys.A=true end
+    if i.KeyCode==Enum.KeyCode.S then keys.S=true end
+    if i.KeyCode==Enum.KeyCode.D then keys.D=true end
+    if i.KeyCode==Enum.KeyCode.Space then keys.SPC=true end
+    if i.KeyCode==Enum.KeyCode.LeftShift then keys.SL=true end
+end)
+UIS.InputEnded:Connect(function(i,gp) if gp then return end
+    if i.KeyCode==Enum.KeyCode.W then keys.W=false end
+    if i.KeyCode==Enum.KeyCode.A then keys.A=false end
+    if i.KeyCode==Enum.KeyCode.S then keys.S=false end
+    if i.KeyCode==Enum.KeyCode.D then keys.D=false end
+    if i.KeyCode==Enum.KeyCode.Space then keys.SPC=false end
+    if i.KeyCode==Enum.KeyCode.LeftShift then keys.SL=false end
+end)
+
+RS.RenderStepped:Connect(function(dt)
+    if flying and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp=plr.Character.HumanoidRootPart
+        flyDir=Vector3.new()
+        if keys.W then flyDir=flyDir+hrp.CFrame.LookVector end
+        if keys.S then flyDir=flyDir-hrp.CFrame.LookVector end
+        if keys.A then flyDir=flyDir-hrp.CFrame.RightVector end
+        if keys.D then flyDir=flyDir+hrp.CFrame.RightVector end
+        if keys.SPC then flyDir=flyDir+Vector3.new(0,1,0) end
+        if keys.SL then flyDir=flyDir-Vector3.new(0,1,0) end
+        if flyDir.Magnitude>0 then hrp.CFrame=hrp.CFrame+flyDir.Unit*flySpeed*dt end
+    end
+end)
+
+AddToggle("GodMode",false,function(s)
+    if plr.Character and plr.Character:FindFirstChild("Humanoid") then
+        plr.Character.Humanoid.Health=s and math.huge or 100
+    end
+end)
+
+local noclip=false
+AddToggle("NoClip",false,function(s) noclip=s end)
+RS.Stepped:Connect(function()
+    if plr.Character then
+        for _,p in pairs(plr.Character:GetChildren()) do
+            if p:IsA("BasePart") then p.CanCollide=not noclip end
+        end
+    end
+end)
+
+local function UpdatePlayers()
+    for _,v in pairs(F:GetChildren()) do
+        if v:IsA("TextButton") and not Buttons[v] then v:Destroy() end
+    end
+    for _,p in pairs(P:GetPlayers()) do
+        if p~=plr then
+            AddButton(p.Name,function()
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                    plr.Character.HumanoidRootPart.CFrame=p.Character.HumanoidRootPart.CFrame
+                end
+            end)
+        end
+    end
+end
+P.PlayerAdded:Connect(UpdatePlayers)
+P.PlayerRemoving:Connect(UpdatePlayers)
+UpdatePlayers()
+
+-- Language Tab
+AddButton(_G.Vietnamese and "Chọn ngôn ngữ" or "Customize Language",function()
+    local L=Instance.new("Frame")
+    L.Size=UDim2.new(0,200,0,80)
+    L.Position=UDim2.new(0.5,-100,0.5,-40)
+    L.BackgroundColor3=Color3.fromRGB(50,50,50)
+    L.Parent=Hub
+
+    local VN=Instance.new("TextButton")
+    VN.Size=UDim2.new(1,0,0,35)
+    VN.Position=UDim2.new(0,0,0,0)
+    VN.Text="Vietnamese"
+    VN.Parent=L
+    VN.MouseButton1Click:Connect(function()
+        _G.Vietnamese=true
+        for btn,data in pairs(Buttons) do
+            if data.type=="toggle" then btn.Text=data.name.." : "..(data.state and "BẬT" or "TẮT") end
+            if data.type=="button" then btn.Text=data.name end
+        end
+        L:Destroy()
+    end)
+
+    local EN=Instance.new("TextButton")
+    EN.Size=UDim2.new(1,0,0,35)
+    EN.Position=UDim2.new(0,0,0,45)
+    EN.Text="English"
+    EN.Parent=L
+    EN.MouseButton1Click:Connect(function()
+        _G.Vietnamese=false
+        for btn,data in pairs(Buttons) do
+            if data.type=="toggle" then btn.Text=data.name.." : "..(data.state and "ON" or "OFF") end
+            if data.type=="button" then btn.Text=data.name end
+        end
+        L:Destroy()
+    end)
+end)
